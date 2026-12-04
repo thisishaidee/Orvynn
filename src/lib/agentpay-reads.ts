@@ -315,7 +315,7 @@ export function useDelegateLeases(): DataSource<Lease> {
     enabled: gate.ok,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    retry: 1,
+    retry: 0,
     initialData: () => cacheKey ? readDelegateLeaseCache(cacheKey) : undefined,
     // Cached snapshots render immediately but are always revalidated on Arc.
     initialDataUpdatedAt: Date.now(),
@@ -393,7 +393,7 @@ export function useOwnerLeases(): DataSource<Lease> {
     enabled: gate.ok,
     staleTime: 0,
     gcTime: 5 * 60_000,
-    retry: 1,
+    retry: 0,
     // Render the last known lease snapshot immediately; it is never used to authorise a transaction.
     initialData: () => cacheKey ? readDelegateLeaseCache(cacheKey) : undefined,
     initialDataUpdatedAt: 0,
@@ -501,7 +501,7 @@ export function useOwnerActivity(leases: Lease[], leasesReady: boolean): DataSou
     enabled: gate.ok && leasesReady,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    retry: 1,
+    retry: 0,
     queryFn: () => {
       if (!gate.ok) return []
       return discoverActivity(gate.client, gate.contract, leases, getAgentPayEventStartBlock(gate.chainId))
