@@ -25,11 +25,11 @@ const arcMainnetTransport = fallback([
 const arcTestnetTransport = fallback([
   // Bound each endpoint attempt so a stalled provider cannot leave contract
   // reads pending through viem's default per-request retries. The fallback
-  // transport can move to the next independent endpoint after 8 seconds.
-  http('https://rpc.testnet.arc.io', { timeout: 8_000, retryCount: 0 }),
-  http('https://rpc.blockdaemon.testnet.arc.io', { timeout: 8_000, retryCount: 0 }),
-  http('https://rpc.drpc.testnet.arc.io', { timeout: 8_000, retryCount: 0 }),
-  http('https://rpc.quicknode.testnet.arc.io', { timeout: 8_000, retryCount: 0 }),
+  // transport can move to the next independent endpoint after 4 seconds.
+  http('https://rpc.testnet.arc.io', { timeout: 4_000, retryCount: 0 }),
+  http('https://rpc.blockdaemon.testnet.arc.io', { timeout: 4_000, retryCount: 0 }),
+  http('https://rpc.drpc.testnet.arc.io', { timeout: 4_000, retryCount: 0 }),
+  http('https://rpc.quicknode.testnet.arc.io', { timeout: 4_000, retryCount: 0 }),
 ])
 
 const walletConnectProjectId = (import.meta.env as Record<string, string | undefined>).VITE_WALLETCONNECT_PROJECT_ID?.trim()
