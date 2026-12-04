@@ -18,6 +18,32 @@ import { getAgentPayEventStartBlock } from '@/lib/agentpay-deployment'
 import { getBlockTimestamps } from '@/lib/block-timestamps'
 
 
+const ARC_READ_TIMEOUT_MS = 24_000
+
+/**
+ * Never leave the owner lease query spinning indefinitely. Include the exact
+ * RPC stage in the surfaced error so a failed read is diagnosable on mobile.
+ */
+async function boundedArcRead<T>(stage: string, operation: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`timed out after ${ARC_READ_TIMEOUT_MS}ms`)),
+          ARC_READ_TIMEOUT_MS,
+        )
+      }),
+    ])
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`Arc Testnet read failed during ${stage}: ${detail}`)
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export type ReadGate =
   | { ok: false; state: 'disconnected' | 'unsupported-network' | 'missing-address'; reason: string }
   | { ok: true; address: Address; chainId: number; contract: Address; client: PublicClient }
@@ -88,15 +114,15 @@ async function discoverLeases(
   // bounded storage batches instead of scanning years of LeaseCreated logs.
   // Every read is pinned to one block so owner/delegate and allowance data
   // describe the same chain snapshot.
-  const snapshot = await client.getBlockNumber()
+  const snapshot = await boundedArcRead('latest block number', client.getBlockNumber())
   const [latest, nextLeaseId] = await Promise.all([
-    client.getBlock({ blockNumber: snapshot }),
-    client.readContract({
+    boundedArcRead('snapshot block timestamp', client.getBlock({ blockNumber: snapshot })),
+    boundedArcRead('nextLeaseId() contract call', client.readContract({
       address: contract,
       abi: agentPayAbi,
       functionName: 'nextLeaseId',
       blockNumber: snapshot,
-    }) as Promise<bigint>,
+    }) as Promise<bigint>),
   ])
 
   const matching: Array<{ id: bigint; row: LeaseTuple; remaining: bigint }> = []
@@ -114,11 +140,14 @@ async function discoverLeases(
 
     let rows: Array<{ id: bigint; row: LeaseTuple; remaining: bigint }>
     try {
-      const values = await client.multicall({
-        contracts: contracts as never,
-        blockNumber: snapshot,
-        allowFailure: false,
-      }) as unknown[]
+      const values = await boundedArcRead(
+        `lease storage batch ${first}-${end - 1n}`,
+        client.multicall({
+          contracts: contracts as never,
+          blockNumber: snapshot,
+          allowFailure: false,
+        }) as Promise<unknown[]>,
+      )
       rows = ids.map((id, index) => ({
         id,
         row: values[index * 2] as LeaseTuple,
@@ -127,17 +156,20 @@ async function discoverLeases(
     } catch (error) {
       // Do not fan out after a genuine throttle. For unsupported Multicall,
       // fall back sequentially by lease while keeping each pair bounded.
-      if (isRateLimitError(error)) throw error
+      if (isRateLimitError(error) || (error instanceof Error && error.message.includes('timed out'))) throw error
       rows = []
       for (const id of ids) {
-        const [row, remaining] = await Promise.all([
-          client.readContract({
-            address: contract, abi: agentPayAbi, functionName: 'leases', args: [id], blockNumber: snapshot,
-          }) as Promise<LeaseTuple>,
-          client.readContract({
-            address: contract, abi: agentPayAbi, functionName: 'remainingAllowance', args: [id], blockNumber: snapshot,
-          }) as Promise<bigint>,
-        ])
+        const [row, remaining] = await boundedArcRead(
+          `lease ${id} storage reads`,
+          Promise.all([
+            client.readContract({
+              address: contract, abi: agentPayAbi, functionName: 'leases', args: [id], blockNumber: snapshot,
+            }) as Promise<LeaseTuple>,
+            client.readContract({
+              address: contract, abi: agentPayAbi, functionName: 'remainingAllowance', args: [id], blockNumber: snapshot,
+            }) as Promise<bigint>,
+          ]),
+        )
         rows.push({ id, row, remaining })
       }
     }
