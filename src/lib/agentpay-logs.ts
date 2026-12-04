@@ -147,12 +147,13 @@ async function fetchChunkedRanges<T>(
   startBlock: bigint,
   latest: bigint,
   fetchRange: (from: bigint, to: bigint) => Promise<T[]>,
+  initialChunkSize: bigint = INITIAL_CHUNK,
 ): Promise<T[]> {
   if (startBlock > latest) return []
 
   const ranges: Array<{ from: bigint; to: bigint }> = []
   for (let from = startBlock; from <= latest;) {
-    const to = from + INITIAL_CHUNK - 1n > latest ? latest : from + INITIAL_CHUNK - 1n
+    const to = from + initialChunkSize - 1n > latest ? latest : from + initialChunkSize - 1n
     ranges.push({ from, to })
     from = to + 1n
   }
@@ -222,6 +223,7 @@ export async function getLogsChunked(client: PublicClient, params: LogQuery) {
     startBlock,
     latest,
     async (from, to) => client.getLogs({ ...query, fromBlock: from, toBlock: to } as never),
+    client.chain?.id === 5042002 ? latest - startBlock + 1n : INITIAL_CHUNK,
   )
 
   return logs.sort((a, b) => {
@@ -291,6 +293,7 @@ export async function getActivityLogsChunked(
           }
         })
       },
+      client.chain?.id === 5042002 ? toBlock - fromBlock + 1n : INITIAL_CHUNK,
     )
     decoded.push(...batch)
   }
