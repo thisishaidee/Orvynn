@@ -14,9 +14,13 @@ import { BRAND } from './lib/brand'
 registerChain(arc.id, arc.rpcUrls.default.http[0])
 registerChain(arcTestnet.id, arcTestnet.rpcUrls.default.http[0])
 
+// Keep the official Arc endpoint first. The arc-scan endpoint was returning
+// HTTP 530 and hanging until the transport timeout on 21 Dec 2026, which made
+// every app read wait about ten seconds before falling back. It stays only as
+// a short timeout fallback so a dead endpoint can never stall reads again.
 const arcMainnetTransport = fallback([
-  http('https://rpc.arc-scan.org'),
-  http(arc.rpcUrls.default.http[0]),
+  http(arc.rpcUrls.default.http[0], { timeout: 5_000 }),
+  http('https://rpc.arc-scan.org', { timeout: 3_000 }),
 ])
 
 // Arc Testnet's public endpoint can reject even narrow eth_getLogs filters.

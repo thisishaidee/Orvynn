@@ -158,10 +158,15 @@ async function discoverLeases(
 
   // Verify funding history only for zero-balance leases. This is supplemental
   // metadata; if historical logs are unavailable, the lease itself still loads.
+  // Never block lease discovery on scanning millions of blocks of history:
+  // at Arc block times the deployment range grows by roughly 172,800 blocks a
+  // day, and a full scan made leases and activity appear missing. Supplemental
+  // history is skipped past this range until an indexer serves it.
+  const historyRangeTooLarge = snapshot - fromBlock > 1_000_000n
   const zeroBalanceIds = matching.filter(({ row }) => row[8] === 0n).map(({ id }) => id)
   const fundedLeaseIds = new Set<string>()
-  let fundingHistoryAvailable = true
-  if (zeroBalanceIds.length > 0) {
+  let fundingHistoryAvailable = !historyRangeTooLarge
+  if (zeroBalanceIds.length > 0 && !historyRangeTooLarge) {
     try {
       for (let offset = 0; offset < zeroBalanceIds.length; offset += 100) {
         const deposits = await getLogsChunked(client, {
@@ -185,8 +190,8 @@ async function discoverLeases(
     .filter(({ row }) => row[9])
     .map(({ id }) => id)
   const allowedByLease = new Map<string, Map<string, boolean>>()
-  let allowlistHistoryAvailable = true
-  if (includeAllowlistHistory && allowlistLeaseIds.length > 0) {
+  let allowlistHistoryAvailable = !historyRangeTooLarge
+  if (includeAllowlistHistory && allowlistLeaseIds.length > 0 && !historyRangeTooLarge) {
     try {
       for (let offset = 0; offset < allowlistLeaseIds.length; offset += 100) {
         const allowlistLogs = await getLogsChunked(client, {
