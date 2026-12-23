@@ -6,7 +6,7 @@ import { SourceEmpty } from '@/components/agentpay/SourceEmpty'
 import { DelegateSpendPanel } from '@/components/agentpay/DelegateSpendPanel'
 import { copyToClipboard } from '@/lib/clipboard'
 import { toast } from 'sonner'
-import { leaseStatus, shortAddress, useLeases, type Lease } from '@/lib/agentpay'
+import { leaseStatus, shortAddress, useDelegateLeases, useLeases, type Lease } from '@/lib/agentpay'
 
 interface AgentRow {
   address: string
@@ -21,7 +21,24 @@ const STEPS = [
 ]
 
 export function AgentsPage() {
-  const source = useLeases()
+  const ownerSource = useLeases()
+  const delegateSource = useDelegateLeases()
+  const leases = useMemo(() => {
+    const byLease = new Map<string, Lease>()
+    for (const lease of [...ownerSource.items, ...delegateSource.items]) {
+      byLease.set(`${lease.id}:${lease.owner.toLowerCase()}:${lease.delegate.toLowerCase()}`, lease)
+    }
+    return [...byLease.values()]
+  }, [ownerSource.items, delegateSource.items])
+  const source = {
+    state: ownerSource.state === 'loading' || delegateSource.state === 'loading'
+      ? 'loading' as const
+      : ownerSource.state === 'error' && delegateSource.state === 'error'
+        ? 'error' as const
+        : 'ready' as const,
+    items: leases,
+    reason: ownerSource.reason || delegateSource.reason,
+  }
 
   // The contract has no agent registry: an agent is simply the delegate address on a lease.
   const agents = useMemo<AgentRow[]>(() => {

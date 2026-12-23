@@ -30,7 +30,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'expired', label: 'Expired' },
   { id: 'revoked', label: 'Revoked' },
   { id: 'unknown', label: 'Verify status' },
-  { id: 'archived', label: 'Archived' },
+  { id: 'archived', label: 'Hidden' },
 ]
 
 function archiveStorageKey(chainId?: number, address?: string) {
@@ -59,7 +59,7 @@ export function LeasesPage() {
       setArchivedIds(new Set(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []))
     } catch {
       setArchivedIds(new Set())
-      toast.error('Could not read archived leases', { description: 'Your on-chain leases are unaffected.' })
+      toast.error('Could not read hidden leases', { description: 'Your on-chain leases are unaffected.' })
     }
   }, [storageKey])
 
@@ -83,7 +83,7 @@ export function LeasesPage() {
 
   const setArchived = (lease: Lease, archived: boolean) => {
     if (!storageKey) {
-      toast.error('Connect your wallet to manage archived leases.')
+      toast.error('Connect your wallet to manage hidden leases.')
       return
     }
     const next = new Set(archivedIds)
@@ -92,7 +92,7 @@ export function LeasesPage() {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify([...next]))
       setArchivedIds(next)
-      toast.success(archived ? `Lease ${lease.id} archived` : `Lease ${lease.id} restored`, {
+      toast.success(archived ? `Lease ${lease.id} hidden` : `Lease ${lease.id} restored`, {
         description: 'This changes only your dashboard view. The on-chain lease is unchanged.',
       })
     } catch {
@@ -140,7 +140,7 @@ export function LeasesPage() {
           <Button size="sm" variant="ghost" onClick={() => void copyToClipboard(lease.id).then(() => toast.success(`Lease ID ${lease.id} copied`)).catch(() => toast.error("Could not copy lease ID"))} aria-label={`Copy lease ID ${lease.id}`}><Copy className="size-3.5" aria-hidden /> Copy ID</Button>
           <Button size="sm" variant="secondary" onClick={() => setArchived(lease, !archived)}>
             {archived ? <ArchiveRestore className="size-3.5" aria-hidden /> : <Archive className="size-3.5" aria-hidden />}
-            {archived ? 'Restore' : 'Archive'}
+            {archived ? 'Restore' : 'Hide'}
           </Button>
           {!archived && <Button size="sm" variant="destructive" disabled={transactions.state !== 'ready' || leaseStatus(lease) !== 'active'} onClick={() => setRevokeTarget(lease)}>Revoke</Button>}
         </span>
@@ -161,7 +161,7 @@ export function LeasesPage() {
         <StatCard loading={source.state === "loading"} label="Active" value={ready ? withStatus.filter((r) => r.status === 'active' && !r.archived).length : 0} icon={<ShieldCheck className="size-4" />} hint="Currently available to agents" />
         <StatCard loading={source.state === "loading"} label="Needs funds" value={ready ? withStatus.filter((r) => (r.status === 'unfunded' || r.status === 'depleted') && !r.archived).length : 0} icon={<WalletCards className="size-4" />} hint="Unfunded or no balance remaining" />
         <StatCard loading={source.state === "loading"} label="Expired or revoked" value={ready ? withStatus.filter((r) => (r.status === 'expired' || r.status === 'revoked') && !r.archived).length : 0} icon={<Clock3 className="size-4" />} hint="No longer spendable" />
-        <StatCard loading={source.state === "loading"} label="Archived" value={ready ? withStatus.filter((r) => r.archived).length : 0} icon={<Archive className="size-4" />} hint="Hidden from the main list" />
+        <StatCard loading={source.state === "loading"} label="Hidden" value={ready ? withStatus.filter((r) => r.archived).length : 0} icon={<Archive className="size-4" />} hint="Hidden from the main list" />
       </div>
       <NotConnectedNotice subject="Leases" />
       {source.refreshError && (
@@ -229,8 +229,8 @@ export function LeasesPage() {
               reason={source.reason}
               subject="Leases"
               icon={KeyRound}
-              readyTitle={filter === 'all' ? 'No leases yet' : filter === 'archived' ? 'No archived leases' : filter === 'unknown' ? 'No leases need verification' : `No ${filter} leases`}
-              readyDescription={filter === 'archived' ? 'Leases you archive will appear here. You can restore them at any time.' : 'Create a lease to give an agent a spending limit.'}
+              readyTitle={filter === 'all' ? 'No leases yet' : filter === 'archived' ? 'No hidden leases' : filter === 'unknown' ? 'No leases need verification' : `No ${filter} leases`}
+              readyDescription={filter === 'archived' ? 'Leases you hide will appear here. Hiding changes only this dashboard. You can restore them at any time.' : 'Create a lease to give an agent a spending limit.'}
             />
           }
         />

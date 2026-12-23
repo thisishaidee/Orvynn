@@ -286,12 +286,12 @@ export function useDelegateLeases(): DataSource<Lease> {
   const query = useQuery({
     queryKey: ['agentpay', 'delegate-leases', gate.ok ? gate.chainId : 0, gate.ok ? gate.contract : 'none', gate.ok ? gate.address : 'none'],
     enabled: gate.ok,
-    staleTime: 60_000,
+    staleTime: 0,
     gcTime: 5 * 60_000,
     retry: 1,
     initialData: () => cacheKey ? readDelegateLeaseCache(cacheKey) : undefined,
     // Cached snapshots render immediately but are always revalidated on Arc.
-    initialDataUpdatedAt: Date.now(),
+    initialDataUpdatedAt: 0,
     queryFn: () => {
       if (!gate.ok) return []
       return discoverLeases(gate.client, gate.contract, { delegate: gate.address }, getAgentPayEventStartBlock(gate.chainId), false)
