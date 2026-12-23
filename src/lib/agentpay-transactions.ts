@@ -213,7 +213,7 @@ export function useAgentPayTransactions() {
     if (walletClient.account?.address.toLowerCase() !== account.toLowerCase()) {
       throw new Error('The active signer does not match the connected delegate wallet.')
     }
-    if (chainId !== 5042) throw new Error('Agent payment requests are currently supported on Arc Mainnet only.')
+    if (chainId !== 5042 && chainId !== 5042002) throw new Error('Agent payment requests are supported on Arc Mainnet and Arc Testnet only.')
     const input = validatePaymentInput({
       leaseId,
       delegate: account,
